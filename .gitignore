@@ -1,0 +1,3 @@
+# Lambda deployment artifacts
+**/package/
+**/*.zip
