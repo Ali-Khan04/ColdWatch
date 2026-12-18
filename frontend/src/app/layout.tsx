@@ -1,23 +1,24 @@
 import type { Metadata } from "next";
 
-import { DM_Sans, Space_Grotesk } from "next/font/google";
+import { Lato } from "next/font/google";
 
 import "./globals.css";
 
-const bodyFont = DM_Sans({
+const lato = Lato({
   subsets: ["latin"],
-  variable: "--font-body",
-});
-
-const headingFont = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-heading",
+  weight: ["400", "700"],
+  variable: "--font-lato",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "ColdWatch | Image Operations",
+  title: "ColdWatch | Image Processing",
   description:
-    "Serverless image processing and workflow monitoring dashboard.",
+    "Monitor serverless image processing, Lambda executions and workflow performance.",
+  applicationName: "ColdWatch",
+  icons: {
+    icon: "/icon.svg",
+  },
 };
 
 export default function RootLayout({
@@ -27,9 +28,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${bodyFont.variable} ${headingFont.variable}`}
-      >
+      <body className={lato.variable}>
         {children}
       </body>
     </html>
