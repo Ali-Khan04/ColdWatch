@@ -1,0 +1,10 @@
+function_name,memory_size_mb,invocations,init_reports,mean_init_duration_ms
+coldwatch-resize-image,384,27,1,601.11
+coldwatch-resize-image,512,127,6,703.7533333333334
+coldwatch-store-image,384,27,2,497.31499999999994
+coldwatch-store-image,512,127,7,494.6242857142857
+coldwatch-validate-image,256,76,2,532.015
+coldwatch-validate-image,384,9,2,534.24
+coldwatch-validate-image,512,69,3,468.74333333333334
+coldwatch-watermark-image,384,27,2,648.8
+coldwatch-watermark-image,512,127,8,655.15875

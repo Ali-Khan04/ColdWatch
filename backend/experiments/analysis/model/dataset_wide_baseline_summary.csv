@@ -1,0 +1,2 @@
+configuration,images_evaluated,workflow_duration_mean_ms,workflow_duration_median_ms,lambda_cost_mean_usd,step_functions_cost_usd,total_cost_mean_usd,estimated_monthly_cost_usd
+Validate=256MB | Resize=512MB | Watermark=512MB | Store=512MB,37,1198.1536486486484,1198.6399999999999,5.656203406081081e-06,0.0001,0.00010565620340608109,1.0565620340608108

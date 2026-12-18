@@ -1,0 +1,11 @@
+experiment_phase,configuration_signature,workflow_executions
+historical_existing,validate-image=256.0MB | resize-image=512.0MB | watermark-image=512.0MB | store-image=512.0MB,76
+resize_384,validate-image=512.0MB | resize-image=384.0MB | watermark-image=512.0MB | store-image=512.0MB,9
+resize_512,validate-image=512.0MB | resize-image=512.0MB | watermark-image=384.0MB | store-image=384.0MB,9
+resize_512,validate-image=512.0MB | resize-image=512.0MB | watermark-image=512.0MB | store-image=512.0MB,6
+store_384,validate-image=512.0MB | resize-image=384.0MB | watermark-image=384.0MB | store-image=384.0MB,9
+store_512,validate-image=512.0MB | resize-image=512.0MB | watermark-image=512.0MB | store-image=512.0MB,9
+validate_384,validate-image=384.0MB | resize-image=512.0MB | watermark-image=512.0MB | store-image=512.0MB,9
+validate_512,validate-image=512.0MB | resize-image=512.0MB | watermark-image=512.0MB | store-image=512.0MB,9
+watermark_384,validate-image=512.0MB | resize-image=384.0MB | watermark-image=384.0MB | store-image=512.0MB,9
+watermark_512,validate-image=512.0MB | resize-image=512.0MB | watermark-image=512.0MB | store-image=384.0MB,9
