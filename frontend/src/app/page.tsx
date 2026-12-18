@@ -1,5 +1,10 @@
-import ColdWatchDashboard from "@/components/ColdWatchDashboard";
+import RouteShell from "@/components/RouteShell";
+import DashboardPage from "@/components/dashboard/DashboardPage";
 
 export default function Home() {
-  return <ColdWatchDashboard />;
+  return (
+    <RouteShell>
+      <DashboardPage />
+    </RouteShell>
+  );
 }
