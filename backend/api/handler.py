@@ -226,8 +226,7 @@ ALLOWED_TYPES = {
     "image/jpeg",
     "image/png",
 }
-
-
+MAX_UPLOAD_BYTES = 3_670_016 
 def response(status, body):
     return {
         "statusCode": status,
@@ -281,28 +280,41 @@ def handler(event, context):
 
 def create_upload(event):
     data = body_json(event)
+
     filename = os.path.basename(data.get("filename", ""))
     content_type = data.get("content_type", "")
 
+    # Validate file size
+    try:
+        content_length = int(data.get("content_length", 0))
+    except (TypeError, ValueError):
+        raise ValueError("Invalid image size")
+
+    if content_length < 1 or content_length > MAX_UPLOAD_BYTES:
+        raise ValueError("Image must be between 1 byte and 3.5 MB")
+
+    # Validate filename
     if not filename:
         raise ValueError("filename is required")
 
+    # Validate file type
     if content_type not in ALLOWED_TYPES:
         raise ValueError("Only JPEG and PNG images are supported")
 
-    extension = ".png" if content_type == "image/png" else ".jpg"
     job_id = str(uuid.uuid4())
     key = f"coldwatch-input/{job_id}/{filename}"
 
+    # Generate size-bound presigned URL
     upload_url = s3.generate_presigned_url(
-        "put_object",
-        Params={
-            "Bucket": BUCKET,
-            "Key": key,
-            "ContentType": content_type,
-        },
-        ExpiresIn=600,
-    )
+    "put_object",
+    Params={
+        "Bucket": BUCKET,
+        "Key": key,
+        "ContentType": content_type,
+        "ContentLength": content_length,
+    },
+    ExpiresIn=600,
+)
 
     now = datetime.now(timezone.utc).isoformat()
 
@@ -313,6 +325,7 @@ def create_upload(event):
         "input_key": key,
         "filename": filename,
         "content_type": content_type,
+        "content_length": content_length,
         "created_at": now,
     })
 
