@@ -63,9 +63,22 @@ export default function ImageUploadPanel({
     if (!file) return;
 
     const supportedTypes = ["image/jpeg", "image/png"];
+    const MAX_FILE_SIZE = 3.5 * 1024 * 1024;
 
     if (!supportedTypes.includes(file.type)) {
       onInvalidFile("Only JPEG and PNG images are supported.");
+      return;
+    }
+
+    if (file.size === 0) {
+      onInvalidFile("The selected image is empty.");
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      onInvalidFile(
+        `Image is too large (${(file.size / (1024 * 1024)).toFixed(2)} MB). Maximum allowed size is 3.5 MB.`,
+      );
       return;
     }
 
@@ -155,7 +168,7 @@ export default function ImageUploadPanel({
 
             <h3>Drop an image here</h3>
 
-            <p>Choose a JPEG or PNG image from your computer.</p>
+            <p>Choose a JPEG or PNG image. Maximum file size: 3.5 MB.</p>
 
             <button
               type="button"
