@@ -51,7 +51,7 @@ body {
   background: var(--color-background);
   color: var(--color-text);
 
-  font-family: var(--font-body), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 14px;
 
   -webkit-font-smoothing: antialiased;
@@ -129,14 +129,14 @@ a {
   background: var(--color-accent);
   color: var(--color-sidebar);
 
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -1.5px;
 }
 
 .brand-name {
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.8px;
@@ -383,7 +383,7 @@ a {
 .page-intro h1 {
   margin: 0;
 
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: clamp(28px, 3vw, 37px);
   font-weight: 600;
   letter-spacing: -1.7px;
@@ -471,7 +471,7 @@ a {
 .summary-item strong {
   color: var(--color-text);
 
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 20px;
   font-weight: 600;
 }
@@ -549,7 +549,7 @@ a {
 
   color: var(--color-ink);
 
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.55px;
@@ -630,7 +630,7 @@ a {
   margin: 0;
 
   color: var(--color-text);
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.3px;
@@ -1564,7 +1564,7 @@ a {
   margin-top: 22px;
 
   color: var(--color-ink);
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 29px;
   font-weight: 600;
   letter-spacing: -1px;
@@ -1572,7 +1572,7 @@ a {
 
 .model-primary-value small {
   color: var(--color-muted);
-  font-family: var(--font-body), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
@@ -1810,7 +1810,7 @@ body {
 .route-heading h1 {
   margin: 12px 0 0;
   color: var(--color-ink);
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-weight: 600;
   letter-spacing: -1.6px;
 }
@@ -1889,7 +1889,7 @@ body {
 }
 
 .route-statistics strong {
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 27px;
   color: var(--color-ink);
 }
@@ -2386,7 +2386,7 @@ body {
 
 .research-hero-metrics strong {
   color: var(--color-ink);
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 30px;
   letter-spacing: -1px;
 }
@@ -2429,7 +2429,7 @@ body {
 
 .optimizer-result h3 {
   margin: 16px 0 5px;
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-lato), sans-serif;
   font-size: 30px;
   letter-spacing: -1px;
 }
@@ -2727,4 +2727,24 @@ body {
   .dashboard-pipeline-stage {
     min-height: 58px;
   }
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-lato), sans-serif;
+  letter-spacing: -0.35px;
+}
+
+.page-intro h1,
+.route-heading h1 {
+  letter-spacing: -0.6px;
+  font-weight: 700;
+}
+
+.panel-heading h2,
+.section-heading h2 {
+  letter-spacing: -0.25px;
+  font-weight: 700;
 }

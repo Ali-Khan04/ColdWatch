@@ -5,7 +5,8 @@
       "AllowedMethods": ["PUT", "GET", "HEAD"],
       "AllowedOrigins": [
         "http://localhost:3000",
-        "http://127.0.0.1:3000"
+        "http://127.0.0.1:3000",
+"https://cold-watch.vercel.app"
       ],
       "ExposeHeaders": ["ETag"],
       "MaxAgeSeconds": 3000
