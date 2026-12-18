@@ -1,0 +1,10 @@
+{
+  "source": ["aws.states"],
+  "detail-type": ["Step Functions Execution Status Change"],
+  "resources": [
+    "arn:aws:states:us-east-1:884203718580:stateMachine:coldwatch-image-processing-workflow"
+  ],
+  "detail": {
+    "status": ["SUCCEEDED", "FAILED", "TIMED_OUT", "ABORTED"]
+  }
+}
