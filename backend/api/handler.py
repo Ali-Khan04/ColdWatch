@@ -1,0 +1,637 @@
+
+import json
+import os
+import uuid
+import boto3
+from datetime import datetime, timezone
+from urllib.parse import unquote
+
+s3 = boto3.client("s3")
+sfn = boto3.client("stepfunctions")
+dynamodb = boto3.resource("dynamodb")
+
+TABLE = dynamodb.Table(os.environ["TABLE_NAME"])
+BUCKET = os.environ["BUCKET_NAME"]
+STATE_MACHINE_ARN = os.environ["STATE_MACHINE_ARN"]
+
+ALLOWED_TYPES = {
+    "image/jpeg",
+    "image/png",
+}
+
+PIPELINE_STAGES = [
+    {
+        "state_name": "ValidateImage",
+        "label": "Validate image",
+        "function_name": "coldwatch-validate-image",
+    },
+    {
+        "state_name": "ResizeImage",
+        "label": "Resize image",
+        "function_name": "coldwatch-resize-image",
+    },
+    {
+        "state_name": "WatermarkImage",
+        "label": "Watermark image",
+        "function_name": "coldwatch-watermark-image",
+    },
+    {
+        "state_name": "StoreImage",
+        "label": "Store image",
+        "function_name": "coldwatch-store-image",
+    },
+]
+
+
+def response(status, body):
+    return {
+        "statusCode": status,
+        "headers": {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": os.environ.get("CORS_ORIGIN", "*"),
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+        },
+        "body": json.dumps(body, default=str),
+    }
+
+
+def body_json(event):
+    raw = event.get("body") or "{}"
+    if event.get("isBase64Encoded"):
+        import base64
+        raw = base64.b64decode(raw).decode("utf-8")
+    return json.loads(raw)
+
+
+def handler(event, context):
+    try:
+        method = event.get("requestContext", {}).get("http", {}).get("method")
+        path = event.get("rawPath", "")
+
+        if method == "OPTIONS":
+            return response(200, {"message": "OK"})
+
+        if method == "POST" and path == "/uploads/presign":
+            return create_upload(event)
+
+        if method == "POST" and path == "/jobs":
+            return start_job(event)
+
+        if method == "GET" and path == "/jobs":
+            return list_jobs()
+
+        if method == "GET" and path.startswith("/jobs/"):
+            job_id = unquote(path.rsplit("/", 1)[-1])
+            return get_job(job_id)
+
+        return response(404, {"error": "Route not found"})
+
+    except ValueError as exc:
+        return response(400, {"error": str(exc)})
+    except Exception:
+        print("Unhandled API error", __import__("traceback").format_exc())
+        return response(500, {"error": "Internal server error"})
+
+
+def create_upload(event):
+    data = body_json(event)
+    filename = os.path.basename(data.get("filename", ""))
+    content_type = data.get("content_type", "")
+
+    if not filename:
+        raise ValueError("filename is required")
+
+    if content_type not in ALLOWED_TYPES:
+        raise ValueError("Only JPEG and PNG images are supported")
+
+    extension = ".png" if content_type == "image/png" else ".jpg"
+    job_id = str(uuid.uuid4())
+    key = f"coldwatch-input/{job_id}/{filename}"
+
+    upload_url = s3.generate_presigned_url(
+        "put_object",
+        Params={
+            "Bucket": BUCKET,
+            "Key": key,
+            "ContentType": content_type,
+        },
+        ExpiresIn=600,
+    )
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    TABLE.put_item(Item={
+        "job_id": job_id,
+        "status": "UPLOAD_PENDING",
+        "bucket": BUCKET,
+        "input_key": key,
+        "filename": filename,
+        "content_type": content_type,
+        "created_at": now,
+    })
+
+    return response(200, {
+        "job_id": job_id,
+        "upload_url": upload_url,
+        "bucket": BUCKET,
+        "key": key,
+        "expires_in": 600,
+    })
+
+
+def start_job(event):
+    data = body_json(event)
+    job_id = data.get("job_id")
+
+    if not job_id:
+        raise ValueError("job_id is required")
+
+    result = TABLE.get_item(Key={"job_id": job_id})
+    item = result.get("Item")
+
+    if not item:
+        return response(404, {"error": "Job not found"})
+
+    if item.get("status") != "UPLOAD_PENDING":
+        return response(409, {"error": "Job has already been submitted"})
+
+    # Confirm the uploaded object exists before starting the workflow.
+    s3.head_object(Bucket=item["bucket"], Key=item["input_key"])
+
+    execution_name = f"cw-{job_id.replace('-', '')}"
+
+    execution = sfn.start_execution(
+        stateMachineArn=STATE_MACHINE_ARN,
+        name=execution_name,
+        input=json.dumps({
+            "bucket": item["bucket"],
+            "key": item["input_key"],
+        }),
+    )
+
+    TABLE.update_item(
+        Key={"job_id": job_id},
+        UpdateExpression=(
+            "SET #s = :status, execution_arn = :arn, "
+            "started_at = :started"
+        ),
+        ExpressionAttributeNames={"#s": "status"},
+        ExpressionAttributeValues={
+            ":status": "RUNNING",
+            ":arn": execution["executionArn"],
+            ":started": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+
+    return response(202, {
+        "job_id": job_id,
+        "status": "RUNNING",
+        "execution_arn": execution["executionArn"],
+    })
+
+
+def list_jobs():
+    result = TABLE.scan(Limit=50)
+    jobs = result.get("Items", [])
+    jobs.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+    return response(200, {"jobs": jobs})
+
+
+def get_job(job_id):
+    result = TABLE.get_item(Key={"job_id": job_id})
+    item = result.get("Item")
+
+    if not item:
+        return response(404, {"error": "Job not found"})
+
+    return response(200, item)
+
+import json
+import os
+import uuid
+import boto3
+from datetime import datetime, timezone
+from urllib.parse import unquote
+
+s3 = boto3.client("s3")
+sfn = boto3.client("stepfunctions")
+dynamodb = boto3.resource("dynamodb")
+
+TABLE = dynamodb.Table(os.environ["TABLE_NAME"])
+BUCKET = os.environ["BUCKET_NAME"]
+STATE_MACHINE_ARN = os.environ["STATE_MACHINE_ARN"]
+
+ALLOWED_TYPES = {
+    "image/jpeg",
+    "image/png",
+}
+
+
+def response(status, body):
+    return {
+        "statusCode": status,
+        "headers": {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": os.environ.get("CORS_ORIGIN", "*"),
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+        },
+        "body": json.dumps(body, default=str),
+    }
+
+
+def body_json(event):
+    raw = event.get("body") or "{}"
+    if event.get("isBase64Encoded"):
+        import base64
+        raw = base64.b64decode(raw).decode("utf-8")
+    return json.loads(raw)
+
+
+def handler(event, context):
+    try:
+        method = event.get("requestContext", {}).get("http", {}).get("method")
+        path = event.get("rawPath", "")
+
+        if method == "OPTIONS":
+            return response(200, {"message": "OK"})
+
+        if method == "POST" and path == "/uploads/presign":
+            return create_upload(event)
+
+        if method == "POST" and path == "/jobs":
+            return start_job(event)
+
+        if method == "GET" and path == "/jobs":
+            return list_jobs()
+
+        if method == "GET" and path.startswith("/jobs/"):
+            job_id = unquote(path.rsplit("/", 1)[-1])
+            return get_job(job_id)
+
+        return response(404, {"error": "Route not found"})
+
+    except ValueError as exc:
+        return response(400, {"error": str(exc)})
+    except Exception:
+        print("Unhandled API error", __import__("traceback").format_exc())
+        return response(500, {"error": "Internal server error"})
+
+
+def create_upload(event):
+    data = body_json(event)
+    filename = os.path.basename(data.get("filename", ""))
+    content_type = data.get("content_type", "")
+
+    if not filename:
+        raise ValueError("filename is required")
+
+    if content_type not in ALLOWED_TYPES:
+        raise ValueError("Only JPEG and PNG images are supported")
+
+    extension = ".png" if content_type == "image/png" else ".jpg"
+    job_id = str(uuid.uuid4())
+    key = f"coldwatch-input/{job_id}/{filename}"
+
+    upload_url = s3.generate_presigned_url(
+        "put_object",
+        Params={
+            "Bucket": BUCKET,
+            "Key": key,
+            "ContentType": content_type,
+        },
+        ExpiresIn=600,
+    )
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    TABLE.put_item(Item={
+        "job_id": job_id,
+        "status": "UPLOAD_PENDING",
+        "bucket": BUCKET,
+        "input_key": key,
+        "filename": filename,
+        "content_type": content_type,
+        "created_at": now,
+    })
+
+    return response(200, {
+        "job_id": job_id,
+        "upload_url": upload_url,
+        "bucket": BUCKET,
+        "key": key,
+        "expires_in": 600,
+    })
+
+
+def start_job(event):
+    data = body_json(event)
+    job_id = data.get("job_id")
+
+    if not job_id:
+        raise ValueError("job_id is required")
+
+    result = TABLE.get_item(Key={"job_id": job_id})
+    item = result.get("Item")
+
+    if not item:
+        return response(404, {"error": "Job not found"})
+
+    if item.get("status") != "UPLOAD_PENDING":
+        return response(409, {"error": "Job has already been submitted"})
+
+    # Confirm the uploaded object exists before starting the workflow.
+    s3.head_object(Bucket=item["bucket"], Key=item["input_key"])
+
+    execution_name = f"cw-{job_id.replace('-', '')}"
+
+    execution = sfn.start_execution(
+        stateMachineArn=STATE_MACHINE_ARN,
+        name=execution_name,
+        input=json.dumps({
+            "bucket": item["bucket"],
+            "key": item["input_key"],
+        }),
+    )
+
+    TABLE.update_item(
+        Key={"job_id": job_id},
+        UpdateExpression=(
+            "SET #s = :status, execution_arn = :arn, "
+            "started_at = :started"
+        ),
+        ExpressionAttributeNames={"#s": "status"},
+        ExpressionAttributeValues={
+            ":status": "RUNNING",
+            ":arn": execution["executionArn"],
+            ":started": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+
+    return response(202, {
+        "job_id": job_id,
+        "status": "RUNNING",
+        "execution_arn": execution["executionArn"],
+    })
+
+
+def list_jobs():
+    result = TABLE.scan(Limit=50)
+    jobs = result.get("Items", [])
+
+    jobs.sort(
+        key=lambda x: x.get("created_at", ""),
+        reverse=True,
+    )
+
+    for job in jobs:
+        execution_arn = job.get("execution_arn")
+
+        if not execution_arn:
+            continue
+
+        try:
+            execution = sfn.describe_execution(
+                executionArn=execution_arn
+            )
+
+            actual_status = execution["status"]
+
+            # Repair stale DynamoDB statuses.
+            if job.get("status") != actual_status:
+                TABLE.update_item(
+                    Key={"job_id": job["job_id"]},
+                    UpdateExpression="SET #s = :status",
+                    ExpressionAttributeNames={
+                        "#s": "status"
+                    },
+                    ExpressionAttributeValues={
+                        ":status": actual_status
+                    },
+                )
+
+            job["status"] = actual_status
+
+        except Exception as exc:
+            print(
+                f"Unable to reconcile job {job['job_id']}: {exc}"
+            )
+
+    return response(200, {"jobs": jobs})
+
+
+def get_execution_progress(execution_arn, bucket):
+    description = sfn.describe_execution(
+        executionArn=execution_arn
+    )
+
+    # Read the complete chronological execution history.
+    events = []
+    request = {
+        "executionArn": execution_arn,
+        "maxResults": 100,
+        "reverseOrder": False,
+        "includeExecutionData": False,
+    }
+
+    while True:
+        result = sfn.get_execution_history(**request)
+        events.extend(result.get("events", []))
+
+        next_token = result.get("nextToken")
+        if not next_token:
+            break
+
+        request["nextToken"] = next_token
+
+    pipeline = []
+
+    for stage in PIPELINE_STAGES:
+        pipeline.append({
+            **stage,
+            "status": "PENDING",
+            "started_at": None,
+            "finished_at": None,
+            "duration_ms": None,
+            "error": None,
+        })
+
+    stages_by_name = {
+        stage["state_name"]: stage
+        for stage in pipeline
+    }
+
+    active_stage = None
+
+    for event in events:
+        event_type = event.get("type")
+        timestamp = event.get("timestamp")
+
+        timestamp_text = (
+            timestamp.isoformat()
+            if timestamp else None
+        )
+
+        if event_type == "TaskStateEntered":
+            details = event.get("stateEnteredEventDetails", {})
+            name = details.get("name")
+
+            stage = stages_by_name.get(name)
+
+            if stage:
+                active_stage = name
+                stage["status"] = "RUNNING"
+                stage["started_at"] = timestamp_text
+
+        elif event_type == "TaskStateExited":
+            details = event.get("stateExitedEventDetails", {})
+            name = details.get("name")
+
+            stage = stages_by_name.get(name)
+
+            if stage:
+                stage["status"] = "SUCCEEDED"
+                stage["finished_at"] = timestamp_text
+
+                started = stage.get("started_at")
+
+                if started and timestamp:
+                    started_at = datetime.fromisoformat(started)
+
+                    stage["duration_ms"] = round(
+                        (timestamp - started_at).total_seconds() * 1000,
+                        2,
+                    )
+
+            if active_stage == name:
+                active_stage = None
+
+        elif event_type in {
+            "TaskFailed",
+            "TaskTimedOut",
+            "TaskStateAborted",
+            "TaskStartFailed",
+            "TaskSubmitFailed",
+            "LambdaFunctionFailed",
+            "LambdaFunctionTimedOut",
+            "LambdaFunctionStartFailed",
+        }:
+            stage = stages_by_name.get(active_stage)
+
+            if stage:
+                detail_key = {
+                    "TaskFailed": "taskFailedEventDetails",
+                    "TaskTimedOut": "taskTimedOutEventDetails",
+                    "TaskStateAborted": "taskStateAbortedEventDetails",
+                    "TaskStartFailed": "taskStartFailedEventDetails",
+                    "TaskSubmitFailed": "taskSubmitFailedEventDetails",
+                    "LambdaFunctionFailed": "lambdaFunctionFailedEventDetails",
+                    "LambdaFunctionTimedOut": "lambdaFunctionTimedOutEventDetails",
+                    "LambdaFunctionStartFailed": "lambdaFunctionStartFailedEventDetails",
+                }.get(event_type)
+
+                details = event.get(detail_key, {}) if detail_key else {}
+
+                stage["status"] = "FAILED"
+                stage["finished_at"] = timestamp_text
+                stage["error"] = details.get(
+                    "error",
+                    "Lambda task failed",
+                )
+
+                stage["cause"] = details.get("cause", "")
+
+    execution_status = description.get("status")
+
+    if execution_status in {"FAILED", "TIMED_OUT", "ABORTED"}:
+        stage = stages_by_name.get(active_stage)
+
+        if stage and stage["status"] == "RUNNING":
+            stage["status"] = "FAILED"
+
+            stage["error"] = description.get(
+                "error",
+                "Workflow execution failed",
+            )
+
+            stage["cause"] = description.get("cause", "")
+
+    # Decode the final Step Functions output.
+    workflow_output = None
+    output_key = None
+    result_url = None
+
+    raw_output = description.get("output")
+
+    if raw_output:
+        try:
+            workflow_output = json.loads(raw_output)
+
+            if isinstance(workflow_output, dict):
+                output_key = workflow_output.get("key")
+
+        except json.JSONDecodeError:
+            workflow_output = None
+
+    # Generate a temporary URL for the processed image.
+    if output_key and execution_status == "SUCCEEDED":
+        try:
+            result_url = s3.generate_presigned_url(
+                "get_object",
+                Params={
+                    "Bucket": bucket,
+                    "Key": output_key,
+                },
+                ExpiresIn=900,
+            )
+        except Exception:
+            print("Could not generate processed-image URL")
+
+    return {
+        "progress_available": True,
+        "execution_status": execution_status,
+        "execution_started_at": description.get("startDate"),
+        "execution_stopped_at": description.get("stopDate"),
+        "pipeline": pipeline,
+        "workflow_output": workflow_output,
+        "output_key": output_key,
+        "result_url": result_url,
+        "execution_error": description.get("error"),
+        "execution_cause": description.get("cause"),
+    }
+
+
+def get_job(job_id):
+    result = TABLE.get_item(
+        Key={"job_id": job_id}
+    )
+
+    item = result.get("Item")
+
+    if not item:
+        return response(404, {"error": "Job not found"})
+
+    execution_arn = item.get("execution_arn")
+
+    if execution_arn:
+        try:
+            progress = get_execution_progress(
+                execution_arn,
+                item["bucket"],
+            )
+
+            item.update(progress)
+
+            if progress.get("execution_status"):
+                item["status"] = progress["execution_status"]
+
+        except Exception as exc:
+            print("Could not retrieve execution progress:", str(exc))
+
+            item["progress_available"] = False
+            item["progress_error"] = (
+                "Execution history is temporarily unavailable."
+            )
+
+    return response(200, item)
