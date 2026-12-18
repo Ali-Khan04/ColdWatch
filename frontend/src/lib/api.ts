@@ -89,6 +89,7 @@ export async function submitImage(file: File): Promise<string> {
     body: JSON.stringify({
       filename: file.name,
       content_type: file.type,
+      content_length: file.size,
     }),
   });
 
@@ -122,6 +123,7 @@ export async function submitImage(file: File): Promise<string> {
 
   return job.job_id;
 }
+
 export type PipelineStage = {
   state_name: string;
   label: string;
