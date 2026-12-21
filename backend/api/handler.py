@@ -5,6 +5,13 @@ import uuid
 import boto3
 from datetime import datetime, timezone
 from urllib.parse import unquote
+from estimator import estimate_workload
+
+try:
+    from estimator import estimate_workload
+except ImportError:
+    # Allows importing through backend.api during local testing.
+    from .estimator import estimate_workload
 
 s3 = boto3.client("s3")
 sfn = boto3.client("stepfunctions")
@@ -68,6 +75,11 @@ def handler(event, context):
     try:
         method = event.get("requestContext", {}).get("http", {}).get("method")
         path = event.get("rawPath", "")
+
+        # Performance and cost estimator
+        if method == "POST" and path == "/estimate":
+            result = estimate_workload(body_json(event))
+            return response(200, result)
 
         if method == "OPTIONS":
             return response(200, {"message": "OK"})
@@ -648,3 +660,36 @@ def get_job(job_id):
             )
 
     return response(200, item)
+
+_existing_handler = handler
+
+
+def handler(event, context):
+    method = (
+        event.get("requestContext", {})
+        .get("http", {})
+        .get("method")
+    )
+
+    path = event.get("rawPath", "")
+
+    if method == "POST" and path.rstrip("/") == "/estimate":
+        try:
+            result = estimate_workload(body_json(event))
+            return response(200, result)
+
+        except ValueError as exc:
+            return response(400, {"error": str(exc)})
+
+        except Exception:
+            print(
+                "Estimator error",
+                __import__("traceback").format_exc()
+            )
+
+            return response(
+                500,
+                {"error": "Unable to calculate estimate"}
+            )
+
+    return _existing_handler(event, context)
