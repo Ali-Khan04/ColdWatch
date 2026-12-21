@@ -174,3 +174,104 @@ export async function fetchJobDetails(jobId: string): Promise<JobDetails> {
 
   return parseResponse<JobDetails>(response);
 }
+export type EstimatorRequest = {
+  image_size: "small" | "medium" | "large";
+
+  memory_configuration: {
+    validate: number;
+    resize: number;
+    watermark: number;
+    store: number;
+  };
+
+  images_per_workload: number;
+  monthly_workloads: number;
+
+  cold_start_mode: "warm" | "observed_mix" | "cold";
+};
+
+export type EstimatorFunctionPrediction = {
+  label: string;
+  function_name: string;
+  memory_mb: number;
+  predicted_duration_ms: number;
+  observed_median_billed_duration_ms: number;
+  estimated_lambda_cost_usd: number;
+};
+
+export type EstimatorResponse = {
+  input: EstimatorRequest;
+
+  sample_image: {
+    image_key: string;
+    filename: string;
+    size_kb: number;
+    width: number;
+    height: number;
+    format: string;
+  };
+
+  function_predictions: EstimatorFunctionPrediction[];
+
+  predictions: {
+    handler_duration_ms: number;
+    orchestration_overhead_ms: number;
+    warm_workflow_ms: number;
+    observed_mix_workflow_ms: number;
+    cold_workflow_ms: number;
+    selected_workflow_ms: number;
+    selected_workload_ms: number;
+  };
+
+  costs: {
+    lambda_per_image_usd: number;
+    step_functions_per_image_usd: number;
+    total_per_image_usd: number;
+    total_per_workload_usd: number;
+    monthly_image_executions: number;
+    monthly_lambda_cost_usd: number;
+    monthly_step_functions_cost_usd: number;
+    estimated_monthly_cost_usd: number;
+  };
+
+  cold_start_evidence: {
+    workflows_with_reported_init: number;
+    workflows_observed: number;
+    reported_init_workflow_share: number;
+    mean_reported_init_ms_when_present: number;
+    median_reported_init_ms_when_present: number;
+    expected_init_adjustment_ms: number;
+
+    selected_memory_init_observations: {
+      label: string;
+      memory_mb: number;
+      observations: number;
+      mean_init_ms: number;
+      median_init_ms: number;
+    }[];
+  };
+
+  model_evidence: {
+    matched_experimental_images: number;
+    memory_configurations_tested: number;
+    workflow_overhead_observations: number;
+    workflow_overhead_median_ms: number;
+    step_functions_transitions_per_image: number;
+  };
+
+  assumptions: string[];
+};
+
+export async function estimateWorkload(
+  request: EstimatorRequest,
+): Promise<EstimatorResponse> {
+  const response = await fetch(getApiUrl("/estimate"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+
+  return parseResponse<EstimatorResponse>(response);
+}
