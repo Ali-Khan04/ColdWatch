@@ -1,0 +1,2 @@
+workflows_with_reported_init,all_workflows,reported_init_function_invocations,mean_reported_init_functions_per_cold_workflow,mean_sum_reported_init_ms,median_sum_reported_init_ms,mean_workflow_duration_ms,median_workflow_duration_ms,mean_workflow_residual_ms,median_workflow_residual_ms
+12,154,33,2.75,1613.1866666666667,2240.08,3880.1666666666665,4885.5,2662.436666666666,3561.835
