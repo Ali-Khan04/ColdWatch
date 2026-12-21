@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 function getPageTitle(pathname: string): string {
   if (pathname === "/") return "Overview";
   if (pathname === "/jobs") return "Job history";
+  if (pathname === "/estimator") return "Performance estimator";
   if (pathname.startsWith("/jobs/")) return "Execution details";
   if (pathname === "/research") return "Research models";
 

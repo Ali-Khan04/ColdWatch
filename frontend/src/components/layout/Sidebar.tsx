@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import {
   Activity,
+  Calculator,
   BarChart3,
   Clock3,
   LayoutDashboard,
@@ -21,6 +22,11 @@ const navigation = [
     label: "Job history",
     href: "/jobs",
     icon: Clock3,
+  },
+  {
+    label: "Performance estimator",
+    href: "/estimator",
+    icon: Calculator,
   },
   {
     label: "Research models",
@@ -54,8 +60,7 @@ export default function Sidebar() {
           const active =
             item.href === "/"
               ? pathname === "/"
-              : pathname === item.href ||
-                pathname.startsWith(`${item.href}/`);
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
           return (
             <Link
