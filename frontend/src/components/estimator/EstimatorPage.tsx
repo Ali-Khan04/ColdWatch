@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-
+import BudgetOptimizer from "./BudgetOptimizer";
 import { Calculator, CircleAlert, Clock3, LoaderCircle } from "lucide-react";
 
 import {
@@ -62,9 +62,7 @@ export default function EstimatorPage() {
 
   const [memory, setMemory] = useState(DEFAULT_MEMORY);
 
-  const [imagesPerWorkload, setImagesPerWorkload] = useState(1);
-
-  const [monthlyWorkloads, setMonthlyWorkloads] = useState(10000);
+  const [monthlyImages, setMonthlyImages] = useState(10000);
 
   const [coldStartMode, setColdStartMode] =
     useState<EstimatorRequest["cold_start_mode"]>("observed_mix");
@@ -94,14 +92,24 @@ export default function EstimatorPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (
+      !Number.isInteger(monthlyImages) ||
+      monthlyImages < 1 ||
+      monthlyImages > 1_000_000
+    ) {
+      setError("Enter between 1 and 1,000,000 images per month.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     const request: EstimatorRequest = {
       image_size: imageSize,
       memory_configuration: memory,
-      images_per_workload: imagesPerWorkload,
-      monthly_workloads: monthlyWorkloads,
+      // Each uploaded image is modelled as one workflow execution.
+      images_per_workload: 1,
+      monthly_workloads: monthlyImages,
       cold_start_mode: coldStartMode,
     };
 
@@ -222,54 +230,6 @@ export default function EstimatorPage() {
             ))}
           </div>
 
-          <div className="estimator-input-grid">
-            <div className="estimator-field">
-              <label htmlFor="images-per-workload">Images per workload</label>
-
-              <input
-                id="images-per-workload"
-                className="estimator-control"
-                type="number"
-                min="1"
-                max="100"
-                step="1"
-                value={imagesPerWorkload}
-                onChange={(event) => {
-                  setImagesPerWorkload(Number(event.target.value));
-
-                  clearResult();
-                }}
-              />
-
-              <span className="estimator-field-note">
-                Each image is modelled as its own workflow execution.
-              </span>
-            </div>
-
-            <div className="estimator-field">
-              <label htmlFor="monthly-workloads">Monthly workloads</label>
-
-              <input
-                id="monthly-workloads"
-                className="estimator-control"
-                type="number"
-                min="1"
-                max="1000000"
-                step="1"
-                value={monthlyWorkloads}
-                onChange={(event) => {
-                  setMonthlyWorkloads(Number(event.target.value));
-
-                  clearResult();
-                }}
-              />
-
-              <span className="estimator-field-note">
-                Number of workload submissions per month.
-              </span>
-            </div>
-          </div>
-
           <div className="estimator-field">
             <label htmlFor="cold-start-mode">Cold-start assumption</label>
 
@@ -368,10 +328,10 @@ export default function EstimatorPage() {
                 </div>
 
                 <div>
-                  <span>Sequential workload time</span>
+                  <span>Monthly image executions</span>
 
                   <strong>
-                    {formatDuration(result.predictions.selected_workload_ms)}
+                    {result.costs.monthly_image_executions.toLocaleString()}
                   </strong>
                 </div>
 
@@ -559,6 +519,15 @@ export default function EstimatorPage() {
           )}
         </section>
       </div>
+      <BudgetOptimizer
+        imageSize={imageSize}
+        monthlyImages={monthlyImages}
+        onMonthlyImagesChange={(value) => {
+          setMonthlyImages(value);
+          clearResult();
+        }}
+        coldStartMode={coldStartMode}
+      />
     </main>
   );
 }
