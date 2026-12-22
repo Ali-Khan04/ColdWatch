@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 
 import { fetchJobs, submitImage, type Job } from "@/lib/api";
 
+import { describeImage, saveActiveImage } from "@/lib/activeImage";
+
 import DashboardStats from "./DashboardStats";
 import ImageUploadPanel, {
   type UploadNotice,
@@ -77,6 +79,13 @@ export default function DashboardPage() {
 
     try {
       const jobId = await submitImage(selectedFile);
+
+      // Share this image with the estimator and optimizer.
+      try {
+        saveActiveImage(await describeImage(selectedFile, jobId));
+      } catch {
+        saveActiveImage(null);
+      }
 
       setNotice({
         type: "success",

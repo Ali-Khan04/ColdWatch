@@ -10,6 +10,8 @@ import {
   Clock3,
   LayoutDashboard,
   Workflow,
+  SlidersHorizontal,
+  BadgeCheck,
 } from "lucide-react";
 
 const navigation = [
@@ -27,6 +29,16 @@ const navigation = [
     label: "Performance estimator",
     href: "/estimator",
     icon: Calculator,
+  },
+  {
+    label: "Cost optimizer",
+    href: "/optimizer",
+    icon: SlidersHorizontal,
+  },
+  {
+    label: "Cost validator",
+    href: "/validator",
+    icon: BadgeCheck,
   },
   {
     label: "Research models",
