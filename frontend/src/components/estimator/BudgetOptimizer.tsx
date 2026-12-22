@@ -19,6 +19,7 @@ import {
 type Props = {
   imageSize: OptimizationRequest["image_size"];
   monthlyImages: number;
+  onMonthlyImagesChange: (value: number) => void;
   coldStartMode: OptimizationRequest["cold_start_mode"];
 };
 
@@ -69,9 +70,13 @@ function memoryLabel(
 export default function BudgetOptimizer({
   imageSize,
   monthlyImages,
+  onMonthlyImagesChange,
   coldStartMode,
 }: Props) {
   const [budget, setBudget] = useState("2.00");
+  const [monthlyImagesInput, setMonthlyImagesInput] = useState(
+    String(monthlyImages),
+  );
   const [objective, setObjective] =
     useState<OptimizationRequest["objective"]>("fastest_within_budget");
   const [latencyTarget, setLatencyTarget] = useState("1200");
@@ -87,6 +92,15 @@ export default function BudgetOptimizer({
 
     if (!Number.isFinite(parsedBudget) || parsedBudget <= 0) {
       setError("Enter a valid monthly budget greater than zero.");
+      return;
+    }
+
+    if (
+      !Number.isInteger(monthlyImages) ||
+      monthlyImages < 1 ||
+      monthlyImages > 1_000_000
+    ) {
+      setError("Enter between 1 and 1,000,000 images per month.");
       return;
     }
 
@@ -153,7 +167,7 @@ export default function BudgetOptimizer({
       </div>
 
       <form className="budget-optimizer-form" onSubmit={handleOptimize}>
-        <div className="budget-optimizer-budget">
+        <div className="budget-optimizer-field">
           <label htmlFor="monthly-budget">Maximum monthly budget (USD)</label>
           <div className="budget-optimizer-input-wrap">
             <span>$</span>
@@ -174,11 +188,38 @@ export default function BudgetOptimizer({
           </div>
         </div>
 
-        <div className="budget-optimizer-budget">
+        <div className="budget-optimizer-field">
+          <label htmlFor="optimizer-monthly-images">
+            Images to process per month
+          </label>
+          <input
+            id="optimizer-monthly-images"
+            className="budget-optimizer-control"
+            type="number"
+            min="1"
+            max="1000000"
+            step="1"
+            value={monthlyImagesInput}
+            onChange={(event) => {
+              const value = event.target.value;
+              setMonthlyImagesInput(value);
+              const parsed = value.trim() === "" ? 0 : Number(value);
+              onMonthlyImagesChange(Number.isFinite(parsed) ? parsed : 0);
+              setResult(null);
+              setError(null);
+            }}
+            required
+          />
+          <span className="budget-optimizer-field-note">
+            The current pipeline processes one image per workflow execution.
+          </span>
+        </div>
+
+        <div className="budget-optimizer-field">
           <label htmlFor="optimization-objective">Optimization objective</label>
           <select
             id="optimization-objective"
-            className="estimator-control"
+            className="budget-optimizer-control"
             value={objective}
             onChange={(event) => {
               setObjective(
@@ -197,13 +238,13 @@ export default function BudgetOptimizer({
         </div>
 
         {objective === "cheapest_under_latency" && (
-          <div className="budget-optimizer-budget">
+          <div className="budget-optimizer-field">
             <label htmlFor="latency-target">
               Maximum workflow latency (milliseconds)
             </label>
             <input
               id="latency-target"
-              className="estimator-control"
+              className="budget-optimizer-control"
               type="number"
               min="1"
               max="60000"
@@ -221,21 +262,32 @@ export default function BudgetOptimizer({
 
         <div className="budget-optimizer-workload">
           <span>
-            {imageSize} representative image · {monthlyImages.toLocaleString()}{" "}
-            images / month
+            <strong>{monthlyImages.toLocaleString()}</strong> workflow executions / month
           </span>
-          <span>1 image = 1 workflow execution</span>
-          <span>{coldStartMode.replace("_", " ")} cold-start assumption</span>
+          <span>
+            Images per workflow: <strong>1</strong> (fixed)
+          </span>
+          <span>Image sample: <strong>{imageSize}</strong></span>
+          <span>
+            Cold-start assumption: <strong>{coldStartMode.replace("_", " ")}</strong>
+          </span>
         </div>
 
         {selectedObjective && (
-          <p className="estimator-field-note">{selectedObjective.description}</p>
+          <p className="budget-optimizer-objective-note">
+            {selectedObjective.description}
+          </p>
         )}
 
         <button
           type="submit"
-          className="estimator-submit budget-optimizer-button"
-          disabled={loading || monthlyImages < 1}
+          className="budget-optimizer-submit"
+          disabled={
+            loading ||
+            !Number.isInteger(monthlyImages) ||
+            monthlyImages < 1 ||
+            monthlyImages > 1_000_000
+          }
         >
           {loading ? (
             <LoaderCircle size={17} className="estimator-spinner" />

@@ -92,6 +92,15 @@ export default function EstimatorPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (
+      !Number.isInteger(monthlyImages) ||
+      monthlyImages < 1 ||
+      monthlyImages > 1_000_000
+    ) {
+      setError("Enter between 1 and 1,000,000 images per month.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -219,31 +228,6 @@ export default function EstimatorPage() {
                 </select>
               </div>
             ))}
-          </div>
-
-          <div className="estimator-field">
-            <label htmlFor="monthly-images">Total images to process per month</label>
-
-            <input
-              id="monthly-images"
-              className="estimator-control"
-              type="number"
-              min="1"
-              max="1000000"
-              step="1"
-              value={monthlyImages}
-              onChange={(event) => {
-                setMonthlyImages(Number(event.target.value));
-                clearResult();
-              }}
-              required
-            />
-
-            <span className="estimator-field-note">
-              Each image is counted as one independent image-processing
-              workflow execution. Supported planning range: 1 to 1,000,000
-              images per month.
-            </span>
           </div>
 
           <div className="estimator-field">
@@ -538,6 +522,10 @@ export default function EstimatorPage() {
       <BudgetOptimizer
         imageSize={imageSize}
         monthlyImages={monthlyImages}
+        onMonthlyImagesChange={(value) => {
+          setMonthlyImages(value);
+          clearResult();
+        }}
         coldStartMode={coldStartMode}
       />
     </main>
