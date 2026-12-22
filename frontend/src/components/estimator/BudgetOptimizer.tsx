@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowDownUp,
   BadgeCheck,
-  Calculator,
   CircleAlert,
   LoaderCircle,
   Wallet,
@@ -19,10 +18,30 @@ import {
 
 type Props = {
   imageSize: OptimizationRequest["image_size"];
-  imagesPerWorkload: number;
-  monthlyWorkloads: number;
+  monthlyImages: number;
   coldStartMode: OptimizationRequest["cold_start_mode"];
 };
+
+const OBJECTIVE_OPTIONS = [
+  {
+    value: "fastest_within_budget",
+    label: "Fastest within budget",
+    description:
+      "Choose the lowest-latency configuration that stays within your monthly spending limit.",
+  },
+  {
+    value: "cheapest_under_latency",
+    label: "Cheapest under latency target",
+    description:
+      "Choose the lowest-cost configuration that meets your latency target and monthly budget.",
+  },
+  {
+    value: "balanced",
+    label: "Balanced performance and cost",
+    description:
+      "Balance normalized latency and monthly cost equally, among configurations within your budget.",
+  },
+] as const;
 
 function money(value: number): string {
   return `$${value.toFixed(4)}`;
@@ -49,14 +68,14 @@ function memoryLabel(
 
 export default function BudgetOptimizer({
   imageSize,
-  imagesPerWorkload,
-  monthlyWorkloads,
+  monthlyImages,
   coldStartMode,
 }: Props) {
   const [budget, setBudget] = useState("2.00");
-
+  const [objective, setObjective] =
+    useState<OptimizationRequest["objective"]>("fastest_within_budget");
+  const [latencyTarget, setLatencyTarget] = useState("1200");
   const [result, setResult] = useState<OptimizationResponse | null>(null);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,9 +83,18 @@ export default function BudgetOptimizer({
     event.preventDefault();
 
     const parsedBudget = Number(budget);
+    const parsedLatency = Number(latencyTarget);
 
     if (!Number.isFinite(parsedBudget) || parsedBudget <= 0) {
       setError("Enter a valid monthly budget greater than zero.");
+      return;
+    }
+
+    if (
+      objective === "cheapest_under_latency" &&
+      (!Number.isFinite(parsedLatency) || parsedLatency <= 0)
+    ) {
+      setError("Enter a valid workflow latency target greater than zero.");
       return;
     }
 
@@ -76,10 +104,13 @@ export default function BudgetOptimizer({
 
     const request: OptimizationRequest = {
       image_size: imageSize,
-      images_per_workload: imagesPerWorkload,
-      monthly_workloads: monthlyWorkloads,
+      monthly_images: monthlyImages,
       cold_start_mode: coldStartMode,
       monthly_budget_usd: parsedBudget,
+      objective,
+      ...(objective === "cheapest_under_latency"
+        ? { max_workflow_latency_ms: parsedLatency }
+        : {}),
     };
 
     try {
@@ -89,7 +120,7 @@ export default function BudgetOptimizer({
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to optimize this configuration.",
+          : "Unable to optimize this workload.",
       );
     } finally {
       setLoading(false);
@@ -97,31 +128,35 @@ export default function BudgetOptimizer({
   }
 
   const recommendation = result?.recommended_configuration;
+  const selectedObjective = OBJECTIVE_OPTIONS.find(
+    (option) => option.value === objective,
+  );
+
+  useEffect(() => {
+    setResult(null);
+    setError(null);
+  }, [imageSize, monthlyImages, coldStartMode]);
 
   return (
     <section className="budget-optimizer">
       <div className="budget-optimizer-heading">
         <div>
           <div className="budget-optimizer-eyebrow">RESOURCE OPTIMIZATION</div>
-
-          <h2>Budget-constrained optimization</h2>
-
+          <h2>Budget and performance optimizer</h2>
           <p>
-            Find the fastest experimentally supported Lambda memory
-            configuration within your monthly budget.
+            Compare all 24 experimentally supported Lambda memory
+            configurations against your image volume, budget, and performance
+            objective.
           </p>
         </div>
-
         <Wallet size={23} />
       </div>
 
       <form className="budget-optimizer-form" onSubmit={handleOptimize}>
         <div className="budget-optimizer-budget">
           <label htmlFor="monthly-budget">Maximum monthly budget (USD)</label>
-
           <div className="budget-optimizer-input-wrap">
             <span>$</span>
-
             <input
               id="monthly-budget"
               type="number"
@@ -139,28 +174,75 @@ export default function BudgetOptimizer({
           </div>
         </div>
 
+        <div className="budget-optimizer-budget">
+          <label htmlFor="optimization-objective">Optimization objective</label>
+          <select
+            id="optimization-objective"
+            className="estimator-control"
+            value={objective}
+            onChange={(event) => {
+              setObjective(
+                event.target.value as OptimizationRequest["objective"],
+              );
+              setResult(null);
+              setError(null);
+            }}
+          >
+            {OBJECTIVE_OPTIONS.map((option) => (
+              <option value={option.value} key={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {objective === "cheapest_under_latency" && (
+          <div className="budget-optimizer-budget">
+            <label htmlFor="latency-target">
+              Maximum workflow latency (milliseconds)
+            </label>
+            <input
+              id="latency-target"
+              className="estimator-control"
+              type="number"
+              min="1"
+              max="60000"
+              step="1"
+              value={latencyTarget}
+              onChange={(event) => {
+                setLatencyTarget(event.target.value);
+                setResult(null);
+                setError(null);
+              }}
+              required
+            />
+          </div>
+        )}
+
         <div className="budget-optimizer-workload">
           <span>
-            {imageSize} image · {imagesPerWorkload} image(s) per workload
+            {imageSize} representative image · {monthlyImages.toLocaleString()}{" "}
+            images / month
           </span>
-
-          <span>{monthlyWorkloads.toLocaleString()} workloads / month</span>
+          <span>1 image = 1 workflow execution</span>
+          <span>{coldStartMode.replace("_", " ")} cold-start assumption</span>
         </div>
+
+        {selectedObjective && (
+          <p className="estimator-field-note">{selectedObjective.description}</p>
+        )}
 
         <button
           type="submit"
           className="estimator-submit budget-optimizer-button"
-          disabled={loading}
+          disabled={loading || monthlyImages < 1}
         >
           {loading ? (
             <LoaderCircle size={17} className="estimator-spinner" />
           ) : (
             <ArrowDownUp size={17} />
           )}
-
-          {loading
-            ? "Evaluating 24 configurations"
-            : "Find optimal configuration"}
+          {loading ? "Evaluating 24 configurations" : "Optimize workload"}
         </button>
       </form>
 
@@ -175,17 +257,15 @@ export default function BudgetOptimizer({
         <div className="budget-optimizer-results">
           <div className="budget-optimizer-summary">
             <div>
-              <span>Configurations evaluated</span>
+              <span>Measured configurations evaluated</span>
               <strong>{result.evaluated_configurations}</strong>
             </div>
-
             <div>
-              <span>Within budget</span>
+              <span>Meet selected constraints</span>
               <strong>{result.feasible_configuration_count}</strong>
             </div>
-
             <div>
-              <span>Feasible Pareto options</span>
+              <span>Pareto-optimal options</span>
               <strong>{result.pareto_frontier.length}</strong>
             </div>
           </div>
@@ -194,10 +274,9 @@ export default function BudgetOptimizer({
             <div className="budget-recommendation">
               <div className="budget-recommendation-title">
                 <BadgeCheck size={20} />
-
                 <div>
                   <h3>Recommended configuration</h3>
-                  <span>Fastest configuration within your budget</span>
+                  <span>{result.objective}</span>
                 </div>
               </div>
 
@@ -208,23 +287,16 @@ export default function BudgetOptimizer({
               <div className="budget-recommendation-metrics">
                 <div>
                   <span>Predicted workflow latency</span>
-
-                  <strong>
-                    {duration(recommendation.predicted_workflow_ms)}
-                  </strong>
+                  <strong>{duration(recommendation.predicted_workflow_ms)}</strong>
                 </div>
-
                 <div>
                   <span>Estimated monthly cost</span>
-
                   <strong>
                     {money(recommendation.estimated_monthly_cost_usd)}
                   </strong>
                 </div>
-
                 <div>
                   <span>Budget remaining</span>
-
                   <strong>
                     {money(
                       result.input.monthly_budget_usd -
@@ -237,91 +309,90 @@ export default function BudgetOptimizer({
               <div className="budget-cost-breakdown">
                 <div>
                   <span>Lambda</span>
-                  <strong>
-                    {money(recommendation.monthly_lambda_cost_usd)}
-                  </strong>
+                  <strong>{money(recommendation.monthly_lambda_cost_usd)}</strong>
                 </div>
-
                 <div>
                   <span>Step Functions</span>
                   <strong>
                     {money(recommendation.monthly_step_functions_cost_usd)}
                   </strong>
                 </div>
+                {recommendation.balanced_score !== undefined && (
+                  <div>
+                    <span>Balanced score (lower is better)</span>
+                    <strong>{recommendation.balanced_score.toFixed(4)}</strong>
+                  </div>
+                )}
               </div>
+
+              <p className="estimator-field-note">
+                {result.selection_explanation}
+              </p>
             </div>
           ) : (
             <div className="budget-no-feasible">
               <CircleAlert size={20} />
-
               <div>
-                <h3>No configuration satisfies this budget</h3>
-
+                <h3>No configuration satisfies the selected constraints</h3>
+                <p>{result.selection_explanation}</p>
                 <p>
                   The cheapest evaluated configuration costs{" "}
                   {money(
                     result.cheapest_overall_configuration
                       .estimated_monthly_cost_usd,
                   )}{" "}
-                  per month.
-                </p>
-
-                <p>
-                  Increase your budget to at least this amount to make a
-                  configuration feasible.
+                  per month and has a predicted workflow latency of{" "}
+                  {duration(
+                    result.cheapest_overall_configuration.predicted_workflow_ms,
+                  )}
+                  .
                 </p>
               </div>
             </div>
           )}
 
-          {result.cheapest_feasible_configuration && (
-            <div className="budget-comparison">
-              <h3>Fastest versus cheapest feasible</h3>
-
-              <div>
-                <span>Fastest</span>
-
-                <strong>
-                  {duration(
-                    result.recommended_configuration!.predicted_workflow_ms,
-                  )}
-                </strong>
-
-                <small>
-                  {money(
-                    result.recommended_configuration!
-                      .estimated_monthly_cost_usd,
-                  )}
-                  /month
-                </small>
+          {result.recommended_configuration &&
+            result.cheapest_feasible_configuration && (
+              <div className="budget-comparison">
+                <h3>Recommended versus cheapest feasible</h3>
+                <div>
+                  <span>Recommended</span>
+                  <strong>
+                    {duration(
+                      result.recommended_configuration.predicted_workflow_ms,
+                    )}
+                  </strong>
+                  <small>
+                    {money(
+                      result.recommended_configuration
+                        .estimated_monthly_cost_usd,
+                    )}
+                    /month
+                  </small>
+                </div>
+                <div>
+                  <span>Cheapest feasible</span>
+                  <strong>
+                    {duration(
+                      result.cheapest_feasible_configuration
+                        .predicted_workflow_ms,
+                    )}
+                  </strong>
+                  <small>
+                    {money(
+                      result.cheapest_feasible_configuration
+                        .estimated_monthly_cost_usd,
+                    )}
+                    /month
+                  </small>
+                </div>
               </div>
-
-              <div>
-                <span>Cheapest</span>
-
-                <strong>
-                  {duration(
-                    result.cheapest_feasible_configuration
-                      .predicted_workflow_ms,
-                  )}
-                </strong>
-
-                <small>
-                  {money(
-                    result.cheapest_feasible_configuration
-                      .estimated_monthly_cost_usd,
-                  )}
-                  /month
-                </small>
-              </div>
-            </div>
-          )}
+            )}
 
           {result.pareto_frontier.length > 0 && (
             <div className="budget-frontier">
               <div className="budget-frontier-heading">
                 <h3>Pareto-optimal configurations</h3>
-
                 <span>
                   No listed option is both faster and cheaper than another
                   listed option.
@@ -337,7 +408,6 @@ export default function BudgetOptimizer({
                       <th>Monthly cost</th>
                     </tr>
                   </thead>
-
                   <tbody>
                     {result.pareto_frontier.map((candidate, index) => {
                       const isRecommended =
@@ -357,16 +427,13 @@ export default function BudgetOptimizer({
                         >
                           <td>
                             {memoryLabel(candidate.memory_configuration)}
-
                             {isRecommended && (
                               <span className="budget-recommended-tag">
                                 Recommended
                               </span>
                             )}
                           </td>
-
                           <td>{duration(candidate.predicted_workflow_ms)}</td>
-
                           <td>{money(candidate.estimated_monthly_cost_usd)}</td>
                         </tr>
                       );
@@ -379,7 +446,6 @@ export default function BudgetOptimizer({
 
           <div className="budget-optimizer-assumptions">
             <h3>Optimization assumptions</h3>
-
             <ul>
               {result.assumptions.map((item) => (
                 <li key={item}>{item}</li>

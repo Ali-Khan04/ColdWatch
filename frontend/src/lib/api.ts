@@ -275,12 +275,18 @@ export async function estimateWorkload(
 
   return parseResponse<EstimatorResponse>(response);
 }
+export type OptimizationObjective =
+  | "fastest_within_budget"
+  | "cheapest_under_latency"
+  | "balanced";
+
 export type OptimizationRequest = {
   image_size: "small" | "medium" | "large";
-  images_per_workload: number;
-  monthly_workloads: number;
+  monthly_images: number;
   cold_start_mode: "warm" | "observed_mix" | "cold";
   monthly_budget_usd: number;
+  objective: OptimizationObjective;
+  max_workflow_latency_ms?: number;
 };
 
 export type OptimizationCandidate = {
@@ -297,17 +303,35 @@ export type OptimizationCandidate = {
   estimated_monthly_cost_usd: number;
   monthly_lambda_cost_usd: number;
   monthly_step_functions_cost_usd: number;
+  normalized_latency_score?: number;
+  normalized_cost_score?: number;
+  balanced_score?: number;
 };
 
 export type OptimizationResponse = {
-  input: OptimizationRequest;
+  input: {
+    image_size: "small" | "medium" | "large";
+    monthly_images: number;
+    cold_start_mode: "warm" | "observed_mix" | "cold";
+    monthly_budget_usd: number;
+    objective: OptimizationObjective;
+    max_workflow_latency_ms: number | null;
+  };
+  objective_key: OptimizationObjective;
   objective: string;
+  selection_explanation: string;
   feasible: boolean;
   evaluated_configurations: number;
   feasible_configuration_count: number;
 
+  constraints: {
+    monthly_budget_usd: number;
+    max_workflow_latency_ms: number | null;
+  };
+
   recommended_configuration: OptimizationCandidate | null;
   cheapest_feasible_configuration: OptimizationCandidate | null;
+  fastest_feasible_configuration: OptimizationCandidate | null;
   fastest_overall_configuration: OptimizationCandidate;
   cheapest_overall_configuration: OptimizationCandidate;
 
