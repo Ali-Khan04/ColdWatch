@@ -1,0 +1,52 @@
+{
+  "period": {
+    "start_inclusive": "2026-12-22",
+    "end_exclusive": "2026-12-23",
+    "region": "us-east-1"
+  },
+  "attribution": {
+    "tag_key": "CostValidationScope",
+    "tag_value": "ImageWorkflow",
+    "state_machine_arn": "arn:aws:states:us-east-1:884203718580:stateMachine:coldwatch-image-processing-workflow"
+  },
+  "workload": {
+    "workflow_executions": 1,
+    "execution_status_counts": {
+      "SUCCEEDED": 1
+    },
+    "images_per_execution": 1,
+    "image_size_sample": "medium",
+    "cold_start_mode": "observed_mix",
+    "memory_configuration_mb": {
+      "validate": 512,
+      "resize": 512,
+      "watermark": 512,
+      "store": 512
+    }
+  },
+  "predicted_model_cost_usd": {
+    "lambda": 4.0208397750000005e-06,
+    "step_functions": 0.0001,
+    "total": 0.00010402083977500001
+  },
+  "aws_cost_explorer_unblended_cost_usd": {
+    "lambda": 0,
+    "step_functions": 0,
+    "total_tagged": 0
+  },
+  "absolute_percentage_error_vs_model_percent": {
+    "lambda": 100.0,
+    "step_functions": 100.0,
+    "total": 100.0
+  },
+  "usage_by_service_and_usage_type": [],
+  "limitations": [
+    "Cost Explorer data is delayed and may be revised; do not query immediately after a test run.",
+    "UnblendedCost is the reported AWS cost metric, not a per-execution invoice; free-tier treatment, discounts, credits, rounding, and shared account usage can affect comparison.",
+    "Only costs carrying the activated resource cost-allocation tag are included.",
+    "The API Lambda is intentionally not tagged as part of the four-function image workflow model.",
+    "The analytical model currently assumes its configured Step Functions transitions per image; compare its Step Functions prediction with observed usage quantity and inspect the state-machine definition before drawing conclusions.",
+    "S3, CloudWatch Logs, data transfer, and other excluded services are not part of the current analytical model.",
+    "UsageQuantity is retained per usage type because AWS reports different units that must not be added together."
+  ]
+}

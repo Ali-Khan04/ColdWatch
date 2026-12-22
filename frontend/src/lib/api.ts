@@ -354,3 +354,96 @@ export async function optimizeUnderBudget(
 
   return parseResponse<OptimizationResponse>(response);
 }
+
+
+// Actual AWS cost-validation report served by the backend from the latest
+// S3 report. Actual values remain null until tagged Cost Explorer rows exist.
+export type CostValidationResponse = {
+  status: "pending" | "available";
+  message: string;
+  updated_at: string | null;
+  report_key?: string;
+  period: {
+    start_inclusive: string;
+    end_exclusive: string;
+    region: string;
+  } | null;
+  attribution?: {
+    tag_key?: string;
+    tag_value?: string;
+    state_machine_arn?: string;
+  } | null;
+  workload: {
+    workflow_executions: number;
+    execution_status_counts?: Record<string, number>;
+    images_per_execution?: number;
+    image_size_sample?: string;
+    cold_start_mode?: string;
+    memory_configuration_mb?: Record<string, number>;
+  } | null;
+  predicted_model_cost_usd: {
+    lambda: number;
+    step_functions: number;
+    total: number;
+  } | null;
+  aws_cost_explorer_unblended_cost_usd: {
+    lambda: number;
+    step_functions: number;
+    total_tagged: number;
+  } | null;
+  absolute_percentage_error_vs_model_percent: {
+    lambda: number | null;
+    step_functions: number | null;
+    total: number | null;
+  } | null;
+  latest_image_prediction?: {
+    status: "available" | "pending" | "unavailable";
+    message: string;
+    detail?: string;
+    job_id?: string;
+    filename?: string;
+    input_key?: string;
+    processed_at?: string;
+    image?: {
+      size_bytes: number;
+      size_kb: number;
+      width: number | null;
+      height: number | null;
+      format: string;
+    };
+    model_match?: {
+      image_size: "small" | "medium" | "large";
+      reference_filename: string;
+      reference_size_kb: number;
+      selection_basis: string;
+    };
+    memory_configuration_mb?: Record<string, number>;
+    predicted_cost_usd?: {
+      lambda: number;
+      step_functions: number;
+      total: number;
+    };
+    predicted_workflow_ms?: number;
+    cold_start_mode?: string;
+    assumptions?: string[];
+  };
+  usage_by_service_and_usage_type: Array<{
+    date: string;
+    service: string;
+    usage_type: string;
+    unblended_cost_usd: number;
+    cost_unit: string;
+    usage_quantity: number;
+    usage_unit: string;
+  }>;
+  limitations?: string[];
+};
+
+export async function fetchCostValidation(): Promise<CostValidationResponse> {
+  const response = await fetch(getApiUrl("/cost-validation"), {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  return parseResponse<CostValidationResponse>(response);
+}
