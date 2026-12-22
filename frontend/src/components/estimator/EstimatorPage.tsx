@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import BudgetOptimizer from "./BudgetOptimizer";
+import CostValidationPanel from "./CostValidationPanel";
 import { Calculator, CircleAlert, Clock3, LoaderCircle } from "lucide-react";
 
 import {
@@ -528,6 +529,8 @@ export default function EstimatorPage() {
         }}
         coldStartMode={coldStartMode}
       />
-    </main>
+          <CostValidationPanel />
+
+</main>
   );
 }

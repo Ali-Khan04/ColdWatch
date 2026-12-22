@@ -16,3 +16,12 @@ __pycache__/
 **/package/
 **/*.zip
 coldwatch-upload.json
+
+# Temporary editor and script backups
+*.bak
+*.bak-*
+*.backup
+*.backup-*
+*.orig
+*.rej
+*~

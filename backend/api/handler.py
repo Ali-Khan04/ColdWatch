@@ -77,6 +77,70 @@ def handler(event, context):
         method = event.get("requestContext", {}).get("http", {}).get("method")
         path = event.get("rawPath", "")
 
+         # AWS Cost Explorer validation report
+        if method == "GET" and path.rstrip("/") == "/cost-validation":
+            try:
+                report_key = "research/cost_validation/latest.json"
+
+                obj = s3.get_object(
+                    Bucket=BUCKET,
+                    Key=report_key
+                )
+
+                report = json.loads(
+                    obj["Body"].read().decode("utf-8")
+                )
+
+                usage_rows = report.get(
+                    "usage_by_service_and_usage_type", []
+                )
+
+                billing_available = len(usage_rows) > 0
+
+                return response(200, {
+                    "status": (
+                        "available" if billing_available else "pending"
+                    ),
+                    "report_available": True,
+                    "billing_data_available": billing_available,
+                    "message": (
+                        "AWS billing data is available."
+                        if billing_available
+                        else (
+                            "The report exists, but AWS Cost Explorer "
+                            "has not returned tagged billing data yet."
+                        )
+                    ),
+                    "report": report
+                })
+
+            except s3.exceptions.NoSuchKey:
+                return response(200, {
+                    "status": "pending",
+                    "report_available": False,
+                    "billing_data_available": False,
+                    "message": "No cost validation report has been uploaded yet."
+                })
+
+            except Exception as exc:
+                error_code = (
+                    exc.response.get("Error", {}).get("Code", "")
+                    if hasattr(exc, "response") else ""
+                )
+
+                if error_code in ("NoSuchKey", "404", "NotFound"):
+                    return response(200, {
+                        "status": "pending",
+                        "report_available": False,
+                        "billing_data_available": False,
+                        "message": "No cost validation report has been uploaded yet."
+                    })
+
+                print("Cost validation error:", repr(exc))
+                return response(500, {
+                    "error": "Unable to retrieve cost validation report"
+                })
+
         # Performance and cost estimator
         if method == "POST" and path == "/estimate":
             result = estimate_workload(body_json(event))
@@ -723,5 +787,78 @@ def handler(event, context):
                 {"error": "Unable to optimize configuration"}
             )
 
+    # Actual AWS cost validation report (read-only S3-backed summary).
+    if method == "GET" and path == "/cost-validation":
+        try:
+            return get_cost_validation()
+        except Exception:
+            import traceback
+            print("Cost validation endpoint error:", traceback.format_exc())
+            return response(500, {"error": "Unable to retrieve cost validation report"})
+
     # Preserve all existing upload and job routes.
     return _existing_handler(event, context)
+
+# The collector uploads its latest JSON report to this key. The browser never
+# receives AWS credentials and never calls Cost Explorer directly.
+COST_VALIDATION_S3_KEY = os.environ.get(
+    "COST_VALIDATION_S3_KEY",
+    "research/cost_validation/latest.json",
+)
+
+
+def get_cost_validation():
+    """Return a compact dashboard summary from the latest collector report."""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=COST_VALIDATION_S3_KEY)
+    except Exception as exc:
+        error = getattr(exc, "response", {}).get("Error", {})
+        code = str(error.get("Code", ""))
+        if code in {"NoSuchKey", "404", "NotFound"}:
+            return response(200, {
+                "status": "pending",
+                "message": (
+                    "No cost-validation report has been published to S3 yet. "
+                    "Run the collector and upload its JSON report."
+                ),
+                "updated_at": None,
+                "period": None,
+                "workload": None,
+                "predicted_model_cost_usd": None,
+                "aws_cost_explorer_unblended_cost_usd": None,
+                "absolute_percentage_error_vs_model_percent": None,
+                "usage_by_service_and_usage_type": [],
+            })
+        raise
+
+    report = json.loads(obj["Body"].read().decode("utf-8"))
+    usage_rows = report.get("usage_by_service_and_usage_type") or []
+    has_cost_explorer_rows = len(usage_rows) > 0
+    updated_at = obj.get("LastModified")
+    if updated_at is not None:
+        updated_at = updated_at.isoformat()
+
+    return response(200, {
+        "status": "available" if has_cost_explorer_rows else "pending",
+        "message": (
+            "Tagged Cost Explorer usage rows are available for this period."
+            if has_cost_explorer_rows
+            else "The report exists, but Cost Explorer has not returned tagged cost rows yet. Activate the cost allocation tag and allow billing data to propagate."
+        ),
+        "updated_at": updated_at,
+        "report_key": COST_VALIDATION_S3_KEY,
+        "period": report.get("period"),
+        "attribution": report.get("attribution"),
+        "workload": report.get("workload"),
+        "predicted_model_cost_usd": report.get("predicted_model_cost_usd"),
+        "aws_cost_explorer_unblended_cost_usd": (
+            report.get("aws_cost_explorer_unblended_cost_usd")
+            if has_cost_explorer_rows else None
+        ),
+        "absolute_percentage_error_vs_model_percent": (
+            report.get("absolute_percentage_error_vs_model_percent")
+            if has_cost_explorer_rows else None
+        ),
+        "usage_by_service_and_usage_type": usage_rows,
+        "limitations": report.get("limitations", []),
+    })
