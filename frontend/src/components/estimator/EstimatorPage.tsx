@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-
+import BudgetOptimizer from "./BudgetOptimizer";
 import { Calculator, CircleAlert, Clock3, LoaderCircle } from "lucide-react";
 
 import {
@@ -559,6 +559,12 @@ export default function EstimatorPage() {
           )}
         </section>
       </div>
+      <BudgetOptimizer
+        imageSize={imageSize}
+        imagesPerWorkload={imagesPerWorkload}
+        monthlyWorkloads={monthlyWorkloads}
+        coldStartMode={coldStartMode}
+      />
     </main>
   );
 }

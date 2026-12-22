@@ -275,3 +275,58 @@ export async function estimateWorkload(
 
   return parseResponse<EstimatorResponse>(response);
 }
+export type OptimizationRequest = {
+  image_size: "small" | "medium" | "large";
+  images_per_workload: number;
+  monthly_workloads: number;
+  cold_start_mode: "warm" | "observed_mix" | "cold";
+  monthly_budget_usd: number;
+};
+
+export type OptimizationCandidate = {
+  memory_configuration: {
+    validate: number;
+    resize: number;
+    watermark: number;
+    store: number;
+  };
+
+  predicted_workflow_ms: number;
+  predicted_workload_ms: number;
+  estimated_per_image_cost_usd: number;
+  estimated_monthly_cost_usd: number;
+  monthly_lambda_cost_usd: number;
+  monthly_step_functions_cost_usd: number;
+};
+
+export type OptimizationResponse = {
+  input: OptimizationRequest;
+  objective: string;
+  feasible: boolean;
+  evaluated_configurations: number;
+  feasible_configuration_count: number;
+
+  recommended_configuration: OptimizationCandidate | null;
+  cheapest_feasible_configuration: OptimizationCandidate | null;
+  fastest_overall_configuration: OptimizationCandidate;
+  cheapest_overall_configuration: OptimizationCandidate;
+
+  feasible_configurations: OptimizationCandidate[];
+  pareto_frontier: OptimizationCandidate[];
+
+  assumptions: string[];
+};
+
+export async function optimizeUnderBudget(
+  request: OptimizationRequest,
+): Promise<OptimizationResponse> {
+  const response = await fetch(getApiUrl("/optimize"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+
+  return parseResponse<OptimizationResponse>(response);
+}

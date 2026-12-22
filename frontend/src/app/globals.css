@@ -3161,3 +3161,339 @@ h4 {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* BUDGET-CONSTRAINED OPTIMIZATION*/
+
+.budget-optimizer {
+  margin-top: 24px;
+  padding: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.budget-optimizer-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 23px;
+  color: var(--color-primary);
+}
+
+.budget-optimizer-heading h2 {
+  margin: 5px 0 0;
+  color: var(--color-ink);
+  font-size: 21px;
+}
+
+.budget-optimizer-heading p {
+  margin: 7px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.budget-optimizer-eyebrow {
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.budget-optimizer-form {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.7fr) minmax(220px, 1fr) auto;
+  align-items: end;
+  gap: 18px;
+  padding: 19px 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.budget-optimizer-budget {
+  display: grid;
+  gap: 8px;
+}
+
+.budget-optimizer-budget label {
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.budget-optimizer-input-wrap {
+  display: flex;
+  min-height: 43px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  color: var(--color-muted);
+}
+
+.budget-optimizer-input-wrap input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.budget-optimizer-workload {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.budget-optimizer-button {
+  width: auto;
+  min-width: 225px;
+  padding: 0 16px;
+}
+
+.budget-optimizer-results {
+  padding-top: 22px;
+}
+
+.budget-optimizer-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.budget-optimizer-summary > div {
+  display: grid;
+  gap: 7px;
+}
+
+.budget-optimizer-summary span {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.budget-optimizer-summary strong {
+  color: var(--color-ink);
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-recommendation {
+  margin-top: 20px;
+  padding: 19px;
+  border: 1px solid #dbe5d3;
+  border-radius: 5px;
+  background: #f7f9f4;
+}
+
+.budget-recommendation-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  color: var(--color-primary);
+}
+
+.budget-recommendation-title h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 15px;
+}
+
+.budget-recommendation-title span {
+  display: block;
+  margin-top: 5px;
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.budget-recommendation-config {
+  margin-top: 17px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.budget-recommendation-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #dce4d7;
+}
+
+.budget-recommendation-metrics > div {
+  display: grid;
+  gap: 7px;
+}
+
+.budget-recommendation-metrics span,
+.budget-cost-breakdown span {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.budget-recommendation-metrics strong {
+  color: var(--color-ink);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-cost-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 25px;
+  margin-top: 17px;
+}
+
+.budget-cost-breakdown > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.budget-cost-breakdown strong {
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+.budget-no-feasible {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #eadac2;
+  border-radius: 5px;
+  color: #835a20;
+}
+
+.budget-no-feasible h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 14px;
+}
+
+.budget-no-feasible p {
+  margin: 7px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.budget-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 23px;
+}
+
+.budget-comparison h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 14px;
+}
+
+.budget-comparison > div {
+  display: grid;
+  gap: 7px;
+  padding: 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+
+.budget-comparison span,
+.budget-comparison small {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.budget-comparison strong {
+  color: var(--color-ink);
+  font-size: 20px;
+}
+
+.budget-frontier {
+  margin-top: 25px;
+}
+
+.budget-frontier-heading {
+  margin-bottom: 12px;
+}
+
+.budget-frontier-heading h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 14px;
+}
+
+.budget-frontier-heading span {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.budget-recommended-tag {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.budget-optimizer-assumptions {
+  margin-top: 23px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+.budget-optimizer-assumptions h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 13px;
+}
+
+.budget-optimizer-assumptions ul {
+  display: grid;
+  gap: 7px;
+  margin: 11px 0 0;
+  padding-left: 17px;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+@media (max-width: 850px) {
+  .budget-optimizer-form {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-optimizer-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .budget-optimizer {
+    padding: 17px;
+  }
+
+  .budget-optimizer-summary,
+  .budget-recommendation-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .budget-comparison {
+    grid-template-columns: 1fr;
+  }
+}

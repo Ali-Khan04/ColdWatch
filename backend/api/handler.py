@@ -6,6 +6,7 @@ import boto3
 from datetime import datetime, timezone
 from urllib.parse import unquote
 from estimator import estimate_workload
+from optimizer import optimize_under_budget
 
 try:
     from estimator import estimate_workload
@@ -80,7 +81,22 @@ def handler(event, context):
         if method == "POST" and path == "/estimate":
             result = estimate_workload(body_json(event))
             return response(200, result)
+        # Budget-constrained memory optimizer
+        if method == "POST" and path.rstrip("/") == "/optimize":
+            try:
+                result = optimize_under_budget(body_json(event))
+                return response(200, result)
 
+            except ValueError as exc:
+                return response(400, {"error": str(exc)})
+
+            except Exception:
+                import traceback
+                print("Optimizer error:", traceback.format_exc())
+                return response(
+                    500,
+                    {"error": "Unable to optimize configuration"}
+                )
         if method == "OPTIONS":
             return response(200, {"message": "OK"})
 
@@ -671,9 +687,10 @@ def handler(event, context):
         .get("method")
     )
 
-    path = event.get("rawPath", "")
+    path = event.get("rawPath", "").rstrip("/")
 
-    if method == "POST" and path.rstrip("/") == "/estimate":
+    # Performance and cost estimator
+    if method == "POST" and path == "/estimate":
         try:
             result = estimate_workload(body_json(event))
             return response(200, result)
@@ -682,14 +699,29 @@ def handler(event, context):
             return response(400, {"error": str(exc)})
 
         except Exception:
-            print(
-                "Estimator error",
-                __import__("traceback").format_exc()
-            )
-
+            import traceback
+            print("Estimator error:", traceback.format_exc())
             return response(
                 500,
                 {"error": "Unable to calculate estimate"}
             )
 
+    # Budget-constrained optimizer
+    if method == "POST" and path == "/optimize":
+        try:
+            result = optimize_under_budget(body_json(event))
+            return response(200, result)
+
+        except ValueError as exc:
+            return response(400, {"error": str(exc)})
+
+        except Exception:
+            import traceback
+            print("Optimizer error:", traceback.format_exc())
+            return response(
+                500,
+                {"error": "Unable to optimize configuration"}
+            )
+
+    # Preserve all existing upload and job routes.
     return _existing_handler(event, context)
