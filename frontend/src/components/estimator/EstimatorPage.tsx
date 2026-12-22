@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import BudgetOptimizer from "./BudgetOptimizer";
-import CostValidationPanel from "./CostValidationPanel";
+import { useEffect, useState, type FormEvent } from "react";
+import ImageSourceBar from "./ImageSourceBar";
+import { useActiveImage } from "@/lib/activeImage";
 import { Calculator, CircleAlert, Clock3, LoaderCircle } from "lucide-react";
 
 import {
@@ -58,8 +58,11 @@ function formatCost(value: number, precise = false): string {
 }
 
 export default function EstimatorPage() {
-  const [imageSize, setImageSize] =
+  const [image, setImage] = useActiveImage();
+  const [manualSize, setImageSize] =
     useState<EstimatorRequest["image_size"]>("medium");
+
+  const imageSize = image?.sizeClass ?? manualSize;
 
   const [memory, setMemory] = useState(DEFAULT_MEMORY);
 
@@ -90,8 +93,8 @@ export default function EstimatorPage() {
     clearResult();
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleSubmit(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
 
     if (
       !Number.isInteger(monthlyImages) ||
@@ -130,6 +133,12 @@ export default function EstimatorPage() {
     }
   }
 
+  // An uploaded or chosen image is predicted without pressing the button.
+  useEffect(() => {
+    clearResult();
+    if (image) void handleSubmit();
+  }, [image]);
+
   const imageDescription = {
     small: "jpeg_004.jpeg · 57.56 KB · 960 × 1280",
     medium: "png_015.png · 240.68 KB · 389 × 449",
@@ -167,6 +176,8 @@ export default function EstimatorPage() {
         </p>
       </div>
 
+      <ImageSourceBar image={image} onChange={setImage} />
+
       <div className="estimator-layout">
         <form className="estimator-form" onSubmit={handleSubmit}>
           <div className="estimator-section-heading">
@@ -185,6 +196,7 @@ export default function EstimatorPage() {
             <select
               id="estimator-image-size"
               className="estimator-control"
+              disabled={!!image}
               value={imageSize}
               onChange={(event) => {
                 setImageSize(
@@ -520,17 +532,6 @@ export default function EstimatorPage() {
           )}
         </section>
       </div>
-      <BudgetOptimizer
-        imageSize={imageSize}
-        monthlyImages={monthlyImages}
-        onMonthlyImagesChange={(value) => {
-          setMonthlyImages(value);
-          clearResult();
-        }}
-        coldStartMode={coldStartMode}
-      />
-          <CostValidationPanel />
-
-</main>
+    </main>
   );
 }

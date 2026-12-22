@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import ImageInsights from "@/components/jobs/ImageInsights";
 import RouteShell from "@/components/RouteShell";
 import {
   ArrowLeft,
@@ -361,6 +362,7 @@ export default function JobDetailsPage() {
                 </section>
               </aside>
             </section>
+            <ImageInsights jobId={jobId} />
           </>
         )}
       </main>

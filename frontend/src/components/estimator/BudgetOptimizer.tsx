@@ -21,6 +21,7 @@ type Props = {
   monthlyImages: number;
   onMonthlyImagesChange: (value: number) => void;
   coldStartMode: OptimizationRequest["cold_start_mode"];
+  autoRunKey?: string;
 };
 
 const OBJECTIVE_OPTIONS = [
@@ -72,6 +73,7 @@ export default function BudgetOptimizer({
   monthlyImages,
   onMonthlyImagesChange,
   coldStartMode,
+  autoRunKey,
 }: Props) {
   const [budget, setBudget] = useState("2.00");
   const [monthlyImagesInput, setMonthlyImagesInput] = useState(
@@ -84,8 +86,8 @@ export default function BudgetOptimizer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleOptimize(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleOptimize(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
 
     const parsedBudget = Number(budget);
     const parsedLatency = Number(latencyTarget);
@@ -149,7 +151,8 @@ export default function BudgetOptimizer({
   useEffect(() => {
     setResult(null);
     setError(null);
-  }, [imageSize, monthlyImages, coldStartMode]);
+    if (autoRunKey) void handleOptimize();
+  }, [imageSize, monthlyImages, coldStartMode, autoRunKey]);
 
   return (
     <section className="budget-optimizer">
